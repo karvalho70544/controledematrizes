@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratório de Matrizes</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#050814;
+  color:#fff;
+}
+
+h1{
+  text-align:center;
+  color:#00ff88;
+  margin:10px 0 0;
+}
+
+h2{
+  text-align:center;
+  margin:0 0 10px;
+  color:#aaa;
+  font-weight:normal;
+}
+
+/* DASH */
+.dashboard{
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+.card{
+  background:#0e1630;
+  padding:10px;
+  border-radius:10px;
+  min-width:120px;
+  text-align:center;
+}
+
+/* BOX */
+.box{
+  margin:10px;
+  padding:10px;
+  background:#0b1024;
+  border-radius:10px;
+}
+
+/* INPUTS */
+input,select,button{
+  padding:8px;
+  margin:5px;
+  border-radius:6px;
+  border:none;
+}
+
+input,select{
+  background:#111a36;
+  color:#fff;
+}
+
+/* BOTÕES */
+.green{background:#00ff88;color:#000;font-weight:bold;}
+.red{background:#ff3b3b;color:#fff;font-weight:bold;}
+.yellow{background:#ffcc00;color:#000;font-weight:bold;}
+.gray{background:#444;color:#aaa;font-weight:bold;}
+
+/* TABLE */
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  overflow-x:auto;
+}
+
+th,td{
+  border-bottom:1px solid rgba(255,255,255,0.1);
+  padding:6px;
+  text-align:center;
+}
+
+/* BOTÕES PEQUENOS */
+.smallBtn{
+  padding:4px 6px;
+  font-size:11px;
+  margin:2px;
+  border-radius:5px;
+}
+
+/* STATUS */
+.ok{color:#00ff88;}
+.bad{color:#ff3b3b;}
+
+.time-ok{color:#00ff88;font-weight:bold;}
+.time-bad{color:#ff3b3b;font-weight:bold;}
+</style>
+</head>
+
+<body>
+
+<h1>🏭 Laboratório de Matrizes</h1>
+<h2>Controle de Ordens Matrizes</h2>
+
+<div class="dashboard">
+  <div class="card">Ativas <div id="active">0</div></div>
+  <div class="card">Finalizadas <div id="done">0</div></div>
+  <div class="card">Atrasadas <div id="late">0</div></div>
+</div>
+
+<div class="box">
+  <input id="serial" placeholder="Serial">
+  <input id="order" placeholder="Ordem">
+  <input id="product" placeholder="Produto">
+
+  <select id="priority">
+    <option value="baixa">Baixa</option>
+    <option value="media">Média</option>
+    <option value="alta">Alta</option>
+  </select>
+
+  <button class="green" onclick="add()">Adicionar</button>
+</div>
+
+<div class="box">
+  <select id="filterStatus" onchange="render()">
+    <option value="todos">Todos Status</option>
+    <option value="run">Executando</option>
+    <option value="done">Finalizado</option>
+  </select>
+</div>
+
+<div class="box">
+<table>
+<thead>
+<tr>
+<th>Serial</th>
+<th>Ordem</th>
+<th>Produto</th>
+<th>Prioridade</th>
+<th>Data</th>
+<th>Tempo</th>
+<th>Status</th>
+<th>Finalizar</th>
+<th>Ação</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+</div>
+
+<script>
+
+const PASSWORD = "1542";
+const LIMIT = 24*60*60*1000;
+
+let state = {
+  prod: JSON.parse(localStorage.getItem("produtos") || "[]")
+};
+
+function save(){
+  localStorage.setItem("produtos", JSON.stringify(state.prod));
+}
+
+function formatDate(t){
+  return new Date(t).toLocaleString();
+}
+
+function formatTime(ms){
+  let s=Math.floor(ms/1000);
+  let h=Math.floor(s/3600);
+  let m=Math.floor((s%3600)/60);
+  let sec=s%60;
+  return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
+}
+
+function add(){
+  let serial=document.getElementById("serial").value;
+  let order=document.getElementById("order").value;
+  let product=document.getElementById("product").value;
+  let priority=document.getElementById("priority").value;
+
+  if(!serial) return alert("Informe serial");
+
+  state.prod.push({
+    id:Date.now(),
+    serial,
+    order,
+    product,
+    priority,
+    start:Date.now(),
+    end:null,
+    status:"run"
+  });
+
+  save();
+  render();
+}
+
+function finish(id){
+  let p=state.prod.find(x=>x.id==id);
+  if(!p) return;
+
+  p.end=Date.now();
+  p.status="done";
+
+  save();
+  render();
+}
+
+function edit(id){
+  let p=state.prod.find(x=>x.id==id);
+
+  let o=prompt("Editar Ordem:",p.order);
+  let pr=prompt("Editar Produto:",p.product);
+
+  if(o) p.order=o;
+  if(pr) p.product=pr;
+
+  save();
+  render();
+}
+
+function del(id){
+  let pass=prompt("Senha:");
+  if(pass!==PASSWORD) return alert("Senha incorreta");
+
+  state.prod=state.prod.filter(x=>x.id!=id);
+  save();
+  render();
+}
+
+function dash(){
+  let active=state.prod.filter(p=>p.status==="run").length;
+  let done=state.prod.filter(p=>p.status==="done").length;
+  let late=state.prod.filter(p=>p.status==="run" && Date.now()-p.start>LIMIT).length;
+
+  document.getElementById("active").innerText=active;
+  document.getElementById("done").innerText=done;
+  document.getElementById("late").innerText=late;
+}
+
+function getFiltered(list){
+  let f=document.getElementById("filterStatus").value;
+  if(f==="todos") return list;
+  return list.filter(p=>p.status===f);
+}
+
+function render(){
+
+  dash();
+
+  let list=getFiltered(state.prod);
+  let html="";
+
+  list.forEach(p=>{
+
+    let running=!p.end;
+
+    let elapsed = running
+      ? Date.now()-p.start
+      : p.end-p.start;
+
+    let isLate = elapsed > LIMIT;
+
+    let status = p.status==="done"
+      ? (isLate
+          ? "<span class='bad'>FORA DO PRAZO</span>"
+          : "<span class='ok'>NO PRAZO</span>")
+      : "<span class='bad'>EXECUTANDO</span>";
+
+    let timeClass = p.status==="done"
+      ? (isLate ? "time-bad" : "time-ok")
+      : "";
+
+    let finishBtn = p.status==="done"
+      ? `<button class="smallBtn gray" disabled>✔</button>`
+      : `<button class="smallBtn red" onclick="finish(${p.id})">Finalizar</button>`;
+
+    html+=`
+      <tr>
+        <td>${p.serial}</td>
+        <td>${p.order}</td>
+        <td>${p.product}</td>
+        <td>${p.priority}</td>
+        <td>${formatDate(p.start)}</td>
+        <td class="${timeClass}">${formatTime(elapsed)}</td>
+        <td>${status}</td>
+        <td>${finishBtn}</td>
+        <td>
+          <button class="smallBtn yellow" onclick="edit(${p.id})">✏️</button>
+          <button class="smallBtn red" onclick="del(${p.id})">🗑️</button>
+        </td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("table").innerHTML=html;
+}
+
+setInterval(render,1000);
+render();
+
+</script>
+
+</body>
+</html>
